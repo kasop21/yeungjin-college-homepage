@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>영진전문대학교</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Noto Sans KR',sans-serif;color:#222;line-height:1.6}
@@ -22,11 +23,31 @@ h2{color:#0a3d8f;margin-bottom:28px;text-align:center}
 ul.news{list-style:none}
 ul.news li{padding:12px 0;border-bottom:1px solid #ddd;display:flex;justify-content:space-between}
 footer{background:#13244a;color:#cfd8ee;text-align:center;padding:30px 5%;font-size:.9rem}
+
+.btn-login{margin-left:24px;background:#0a3d8f;color:#fff;border:0;padding:8px 18px;border-radius:20px;cursor:pointer;font-weight:600}
+#userBox{display:none;margin-left:24px;font-size:.9rem}
+.modal{display:none;position:fixed;inset:0;background:#0007;z-index:99;align-items:center;justify-content:center}
+.modal.open{display:flex}
+.box{background:#fff;border-radius:14px;padding:30px;width:340px;max-width:92%}
+.box h3{color:#0a3d8f;margin-bottom:16px;text-align:center}
+.box input{width:100%;padding:11px;margin-bottom:10px;border:1px solid #ccd;border-radius:8px}
+.box button.main{width:100%;padding:11px;background:#0a3d8f;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer}
+.box .sw{text-align:center;margin-top:12px;font-size:.85rem;color:#0a3d8f;cursor:pointer}
+#msg{font-size:.85rem;color:#c0392b;min-height:20px;margin-bottom:6px}
 </style>
 </head>
 <body>
 <header><div class="logo">영진전문대학교</div>
-<nav><a href="#about">대학소개</a><a href="#dept">학과안내</a><a href="#admission">입학안내</a><a href="#news">공지사항</a><a href="#contact">오시는길</a></nav></header>
+<nav><a href="#about">대학소개</a><a href="#dept">학과안내</a><a href="#admission">입학안내</a><a href="#news">공지사항</a><a href="#contact">오시는길</a><button class="btn-login" id="loginBtn" onclick="openAuth('login')">로그인</button><span id="userBox"><span id="userName"></span> <button class="btn-login" style="margin-left:8px" onclick="logout()">로그아웃</button></span></nav></header>
+<div class="modal" id="authModal" onclick="if(event.target===this)closeAuth()"><div class="box">
+<h3 id="authTitle">로그인</h3>
+<form id="authForm" onsubmit="return submitAuth(event)">
+<input type="text" id="nameIn" placeholder="이름" style="display:none">
+<input type="email" id="emailIn" placeholder="이메일" required>
+<input type="password" id="pwIn" placeholder="비밀번호 (6자 이상)" minlength="6" required>
+<div id="msg"></div>
+<button class="main" id="authSubmit" type="submit">로그인</button></form>
+<div class="sw" id="authSwitch" onclick="toggleMode()">계정이 없으신가요? 회원가입</div></div></div>
 <div class="hero"><h1>꿈을 현실로, 영진전문대학교</h1><p>실무 중심 교육으로 취업을 선도하는 대학</p><a href="#admission">입학 안내</a></div>
 <section id="about"><h2>대학소개</h2><div class="grid">
 <div class="card"><h3>실무 중심 교육</h3><p>산업체 연계 현장 맞춤형 커리큘럼</p></div>
@@ -47,5 +68,52 @@ footer{background:#13244a;color:#cfd8ee;text-align:center;padding:30px 5%;font-s
 <li><span>장학금 신청 안내</span><span>2026-11-20</span></li></ul></section>
 <section id="contact"><h2>오시는길</h2><p style="text-align:center">대구광역시 북구 복현로 (예시 주소) · Tel. 053-000-0000</p></section>
 <footer>© 2026 Yeungjin University. All rights reserved. (예시 홈페이지)</footer>
+<script>
+/* ===== 인증 어댑터 =====
+ Supabase 연동 시: 아래 SUPABASE_URL / KEY를 채우고 USE_SUPABASE=true 로 바꾸세요.
+ (CDN: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2) */
+const SUPABASE_URL='', SUPABASE_ANON_KEY='';
+const USE_SUPABASE=false;
+let sb=null;
+if(USE_SUPABASE&&window.supabase){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);}
+const Auth={
+ async signUp(name,email,pw){
+  if(sb){const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{name}}});if(error)throw error;return data.user;}
+  const u=JSON.parse(localStorage.getItem('demo_users')||'{}');
+  if(u[email])throw new Error('이미 가입된 이메일입니다.');
+  u[email]={name,pw};localStorage.setItem('demo_users',JSON.stringify(u));
+  return {email,name};},
+ async signIn(email,pw){
+  if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;return data.user;}
+  const u=JSON.parse(localStorage.getItem('demo_users')||'{}');
+  if(!u[email]||u[email].pw!==pw)throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.');
+  const user={email,name:u[email].name};localStorage.setItem('demo_session',JSON.stringify(user));return user;},
+ async signOut(){if(sb)await sb.auth.signOut();localStorage.removeItem('demo_session');},
+ async getUser(){if(sb){const {data}=await sb.auth.getUser();return data.user;}
+  return JSON.parse(localStorage.getItem('demo_session')||'null');}
+};
+let mode='login';
+const $=id=>document.getElementById(id);
+function setMode(m){mode=m;const l=m==='login';
+ $('authTitle').textContent=l?'로그인':'회원가입';$('authSubmit').textContent=l?'로그인':'회원가입';
+ $('nameIn').style.display=l?'none':'block';
+ $('authSwitch').textContent=l?'계정이 없으신가요? 회원가입':'이미 계정이 있으신가요? 로그인';$('msg').textContent='';}
+function toggleMode(){setMode(mode==='login'?'signup':'login');}
+function openAuth(m){setMode(m);$('authModal').classList.add('open');}
+function closeAuth(){$('authModal').classList.remove('open');}
+async function submitAuth(e){e.preventDefault();
+ const email=$('emailIn').value.trim(),pw=$('pwIn').value,name=$('nameIn').value.trim();
+ try{
+  if(mode==='signup'){await Auth.signUp(name||email.split('@')[0],email,pw);setMode('login');$('msg').style.color='#27ae60';$('msg').textContent='가입 완료! 로그인해 주세요.';return false;}
+  await Auth.signIn(email,pw);closeAuth();render();
+ }catch(err){$('msg').style.color='#c0392b';$('msg').textContent=err.message;}
+ return false;}
+async function logout(){await Auth.signOut();render();}
+async function render(){const u=await Auth.getUser();
+ $('loginBtn').style.display=u?'none':'inline-block';
+ $('userBox').style.display=u?'inline':'none';
+ if(u)$('userName').textContent=((u.user_metadata&&u.user_metadata.name)||u.name||u.email)+'님';}
+render();
+</script>
 </body>
 </html>
