@@ -1,0 +1,6 @@
+{
+  "appId": "kr.ac.yeungjin.app",
+  "appName": "영진전문대학교",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
