@@ -34,11 +34,16 @@ footer{background:#13244a;color:#cfd8ee;text-align:center;padding:30px 5%;font-s
 .box button.main{width:100%;padding:11px;background:#0a3d8f;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer}
 .box .sw{text-align:center;margin-top:12px;font-size:.85rem;color:#0a3d8f;cursor:pointer}
 #msg{font-size:.85rem;color:#c0392b;min-height:20px;margin-bottom:6px}
+.bd table{width:100%;border-collapse:collapse}.bd th,.bd td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.bd tr.row{cursor:pointer}.bd tr.row:hover{background:#f3f7fd}
+.tabs button{border:1px solid #0a3d8f;background:#fff;color:#0a3d8f;padding:6px 16px;border-radius:18px;cursor:pointer;margin:0 4px 10px 0}.tabs button.on{background:#0a3d8f;color:#fff}
+.bd input,.bd textarea,.bd select{width:100%;padding:10px;margin-bottom:8px;border:1px solid #ccd;border-radius:8px;font-family:inherit}
+.bd .b{background:#0a3d8f;color:#fff;border:0;padding:8px 16px;border-radius:8px;cursor:pointer;margin-right:6px}.bd .b.g{background:#888}
+.cm{border-bottom:1px solid #eee;padding:10px 0}.meta{color:#777;font-size:.82rem}.pc{white-space:pre-wrap;padding:14px 0}
 </style>
 </head>
 <body>
 <header><div class="logo">영진전문대학교</div>
-<nav><a href="#about">대학소개</a><a href="#dept">학과안내</a><a href="#admission">입학안내</a><a href="#news">공지사항</a><a href="#contact">오시는길</a><button class="btn-login" id="loginBtn" onclick="openAuth('login')">로그인</button><span id="userBox"><span id="userName"></span> <button class="btn-login" style="margin-left:8px" onclick="logout()">로그아웃</button></span></nav></header>
+<nav><a href="#about">대학소개</a><a href="#dept">학과안내</a><a href="#admission">입학안내</a><a href="#news">공지사항</a><a href="#board">게시판</a><a href="#contact">오시는길</a><button class="btn-login" id="loginBtn" onclick="openAuth('login')">로그인</button><span id="userBox"><span id="userName"></span> <button class="btn-login" style="margin-left:8px" onclick="logout()">로그아웃</button></span></nav></header>
 <div class="modal" id="authModal" onclick="if(event.target===this)closeAuth()"><div class="box">
 <h3 id="authTitle">로그인</h3>
 <form id="authForm" onsubmit="return submitAuth(event)">
@@ -47,6 +52,8 @@ footer{background:#13244a;color:#cfd8ee;text-align:center;padding:30px 5%;font-s
 <input type="password" id="pwIn" placeholder="비밀번호 (6자 이상)" minlength="6" required>
 <div id="msg"></div>
 <button class="main" id="authSubmit" type="submit">로그인</button></form>
+<div class="sw" id="findLink" onclick="toggleFind()">아이디 찾기</div>
+<div id="findBox" style="display:none;margin-top:10px"><input id="findName" placeholder="가입한 이름"><button class="main" type="button" onclick="findId()">조회</button><div id="findRes" style="font-size:.9rem;margin-top:8px"></div></div>
 <div class="sw" id="authSwitch" onclick="toggleMode()">계정이 없으신가요? 회원가입</div></div></div>
 <div class="hero"><h1>꿈을 현실로, 영진전문대학교</h1><p>실무 중심 교육으로 취업을 선도하는 대학</p><a href="#admission">입학 안내</a></div>
 <section id="about"><h2>대학소개</h2><div class="grid">
@@ -66,14 +73,12 @@ footer{background:#13244a;color:#cfd8ee;text-align:center;padding:30px 5%;font-s
 <li><span>신입생 모집 안내</span><span>2026-12-01</span></li>
 <li><span>겨울방학 특강 신청</span><span>2026-11-28</span></li>
 <li><span>장학금 신청 안내</span><span>2026-11-20</span></li></ul></section>
+<section id="board" class="bd"><h2>게시판</h2><div class="tabs" id="tabs"></div><div id="bview"></div></section>
 <section id="contact"><h2>오시는길</h2><p style="text-align:center">대구광역시 북구 복현로 (예시 주소) · Tel. 053-000-0000</p></section>
 <footer>© 2026 Yeungjin University. All rights reserved. (예시 홈페이지)</footer>
 <script>
-/* ===== 인증 어댑터 =====
- Supabase 연동 시: 아래 SUPABASE_URL / KEY를 채우고 USE_SUPABASE=true 로 바꾸세요.
- (CDN: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2) */
-const SUPABASE_URL='', SUPABASE_ANON_KEY='';
-const USE_SUPABASE=false;
+const SUPABASE_URL='https://tsbptrubinuvqqrxptdu.supabase.co', SUPABASE_ANON_KEY='sb_publishable_UsHDH9M9Fuk_Ub-YekkxBg_fZnnz3Un';
+const USE_SUPABASE=true;
 let sb=null;
 if(USE_SUPABASE&&window.supabase){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);}
 const Auth={
@@ -114,6 +119,43 @@ async function render(){const u=await Auth.getUser();
  $('userBox').style.display=u?'inline':'none';
  if(u)$('userName').textContent=((u.user_metadata&&u.user_metadata.name)||u.name||u.email)+'님';}
 render();
+
+function toggleFind(){const b=$('findBox');b.style.display=b.style.display==='none'?'block':'none';$('findRes').textContent='';}
+async function findId(){const n=$('findName').value.trim();if(!n)return;
+ const {data,error}=await sb.rpc('find_login_id',{p_name:n});
+ $('findRes').textContent=error?error.message:(data&&data.length?'아이디: '+data.map(r=>r.masked_email).join(', '):'일치하는 회원이 없습니다.');}
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fd=d=>new Date(d).toLocaleString('ko-KR');
+let cats=[],cat=null,me=null;
+async function bInit(){if(!sb){$('bview').textContent='Supabase 연동 필요';return;}
+ const {data}=await sb.from('categories').select('*').order('sort');cats=data||[];cat=cats[0]&&cats[0].id;
+ $('tabs').innerHTML=cats.map(c=>`<button data-id="${c.id}" class="${c.id===cat?'on':''}" onclick="selCat(${c.id})">${esc(c.name)}</button>`).join('');
+ bList();}
+function selCat(id){cat=id;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.id===id));bList();}
+async function bList(){me=await Auth.getUser();
+ const {data,error}=await sb.from('posts').select('id,title,author_name,created_at').eq('category_id',cat).order('created_at',{ascending:false});
+ if(error){$('bview').textContent=error.message;return;}
+ $('bview').innerHTML=(me?'<button class="b" onclick="bForm()">글쓰기</button>':'<p class="meta">글쓰기는 로그인 후 가능합니다.</p>')+
+ '<table><tr><th>제목</th><th>작성자</th><th>작성일</th></tr>'+(data.length?data.map(p=>`<tr class="row" onclick="bPost(${p.id})"><td>${esc(p.title)}</td><td>${esc(p.author_name)}</td><td>${fd(p.created_at)}</td></tr>`).join(''):'<tr><td colspan="3">게시글이 없습니다.</td></tr>')+'</table>';}
+function bForm(p){$('bview').innerHTML=`<select id="fc">${cats.map(c=>`<option value="${c.id}" ${(p?p.category_id:cat)===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><input id="ft" placeholder="제목" maxlength="200" value="${p?esc(p.title):''}"><textarea id="fb" rows="8" placeholder="내용">${p?esc(p.content):''}</textarea><button class="b" onclick="bSave(${p?p.id:0})">${p?'수정 완료':'등록'}</button><button class="b g" onclick="bList()">취소</button><div id="fe" style="color:#c0392b"></div>`;}
+async function bSave(id){const row={category_id:+$('fc').value,title:$('ft').value.trim(),content:$('fb').value.trim()};
+ if(!row.title||!row.content){$('fe').textContent='제목과 내용을 입력하세요.';return;}
+ const r=id?await sb.from('posts').update(row).eq('id',id):await sb.from('posts').insert(row);
+ if(r.error){$('fe').textContent=r.error.message;return;}cat=row.category_id;selCat(cat);}
+async function bPost(id){me=await Auth.getUser();
+ const {data:p,error}=await sb.from('posts').select('*').eq('id',id).single();if(error){alert(error.message);return;}
+ const {data:cs}=await sb.from('comments').select('*').eq('post_id',id).order('created_at');
+ const mine=me&&me.id===p.author_id;
+ $('bview').innerHTML=`<button class="b g" onclick="bList()">← 목록</button><h3 style="margin-top:12px">${esc(p.title)}</h3><div class="meta">${esc(p.author_name)} · ${fd(p.created_at)}${p.updated_at>p.created_at?' (수정됨)':''}</div><div class="pc">${esc(p.content)}</div>${mine?`<button class="b" onclick='bEdit(${id})'>수정</button><button class="b g" onclick="bDel(${id})">삭제</button>`:''}<h4 style="margin-top:20px">댓글 ${cs.length}</h4>`+
+ cs.map(c=>`<div class="cm"><div class="meta">${esc(c.author_name)} · ${fd(c.created_at)}</div><div id="c${c.id}" class="pc" style="padding:4px 0">${esc(c.content)}</div>${me&&me.id===c.author_id?`<button class="b" onclick="cEdit(${c.id},${id})">수정</button><button class="b g" onclick="cDel(${c.id},${id})">삭제</button>`:''}</div>`).join('')+
+ (me?`<textarea id="cn" rows="3" maxlength="1000" placeholder="댓글 입력" style="margin-top:10px"></textarea><button class="b" onclick="cAdd(${id})">댓글 등록</button>`:'<p class="meta">댓글은 로그인 후 작성할 수 있습니다.</p>');}
+async function bEdit(id){const {data}=await sb.from('posts').select('*').eq('id',id).single();bForm(data);}
+async function bDel(id){if(!confirm('삭제할까요? 댓글도 함께 삭제됩니다.'))return;const {error}=await sb.from('posts').delete().eq('id',id);if(error)alert(error.message);else bList();}
+async function cAdd(id){const t=$('cn').value.trim();if(!t)return;const {error}=await sb.from('comments').insert({post_id:id,content:t});if(error)alert(error.message);else bPost(id);}
+async function cEdit(cid,pid){const old=$('c'+cid).textContent;const t=prompt('댓글 수정',old);if(t===null||!t.trim())return;const {error}=await sb.from('comments').update({content:t.trim()}).eq('id',cid);if(error)alert(error.message);else bPost(pid);}
+async function cDel(cid,pid){if(!confirm('댓글을 삭제할까요?'))return;const {error}=await sb.from('comments').delete().eq('id',cid);if(error)alert(error.message);else bPost(pid);}
+const _r=render;render=async function(){await _r();if(sb&&cats.length)bList();};
+bInit();
 </script>
 </body>
 </html>
